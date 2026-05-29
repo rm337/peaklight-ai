@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Light Finder — INKSPIRATIONS Studios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Spectral:ital,wght@0,300;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;min-height:100%;background:#030610;color:#a0b8d8;font-family:'Cormorant Garamond',serif;overflow-x:hidden;}
+
+/* ── BACKGROUND CANVAS (ink + rain) ── */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ── LIGHTNING ── */
+#lightning{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity 0.04s;}
+
+/* ── WRAPPER ── */
+#app{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 20px 80px;}
+
+/* ── HEADER ── */
+header{text-align:center;padding:48px 0 24px;width:100%;}
+.brand{font-family:'Cinzel',serif;font-size:0.62rem;letter-spacing:0.28em;color:#1e3050;text-transform:uppercase;margin-bottom:16px;}
+h1{font-family:'Cinzel',serif;font-size:clamp(1.6rem,5vw,2.8rem);font-weight:900;letter-spacing:0.12em;color:#c8daf0;text-transform:uppercase;line-height:1.15;margin-bottom:8px;}
+.tagline{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:clamp(0.9rem,2.5vw,1.1rem);color:#2a4060;letter-spacing:0.1em;}
+
+/* ── LOCATE BUTTON ── */
+#locate-btn{margin:32px auto 0;display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#0e2460,#091840);border:1px solid #1e3a80;border-radius:4px;padding:14px 32px;font-family:'Cinzel',serif;font-size:0.72rem;letter-spacing:0.2em;color:#7090d0;text-transform:uppercase;cursor:pointer;transition:all 0.3s;}
+#locate-btn:hover{border-color:#3060b0;color:#a0c0f0;box-shadow:0 0 30px rgba(30,80,200,0.2);}
+#locate-btn .dot{width:8px;height:8px;border-radius:50%;background:#1e4080;animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:0.6;}50%{transform:scale(1.5);opacity:1;}}
+
+/* ── STATUS ── */
+#status{margin-top:16px;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:0.85rem;color:#1e3050;letter-spacing:0.1em;min-height:24px;text-align:center;}
+
+/* ── MAIN CARD ── */
+#result-panel{width:100%;max-width:680px;margin-top:36px;display:none;flex-direction:column;gap:20px;}
+#result-panel.visible{display:flex;}
+
+.card{background:rgba(6,12,28,0.75);border:1px solid #0e1e40;border-radius:4px;padding:24px 28px;backdrop-filter:blur(6px);}
+.card-label{font-family:'Cinzel',serif;font-size:0.52rem;letter-spacing:0.28em;color:#1a3050;text-transform:uppercase;margin-bottom:14px;}
+
+/* ── LOCATION ROW ── */
+#location-name{font-family:'Spectral',serif;font-style:italic;font-size:1.4rem;color:#8090c0;letter-spacing:0.04em;}
+#location-coords{font-family:'Courier New',monospace;font-size:0.65rem;color:#1e3050;letter-spacing:0.1em;margin-top:6px;}
+
+/* ── LIGHT WINDOWS ── */
+.light-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:4px;}
+.light-window{background:rgba(4,8,20,0.6);border-radius:3px;padding:16px 14px;text-align:center;border:1px solid transparent;transition:border-color 0.4s;}
+.light-window.active{border-color:rgba(255,200,80,0.3);box-shadow:0 0 20px rgba(255,200,80,0.06);}
+.light-window.active .lw-icon{animation:glowIcon 2s ease-in-out infinite;}
+@keyframes glowIcon{0%,100%{text-shadow:0 0 8px rgba(255,200,80,0.4);}50%{text-shadow:0 0 20px rgba(255,200,80,0.8);}}
+.lw-icon{font-size:1.6rem;margin-bottom:8px;display:block;}
+.lw-name{font-family:'Cinzel',serif;font-size:0.58rem;letter-spacing:0.18em;color:#2a4060;text-transform:uppercase;margin-bottom:6px;}
+.lw-time{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1.1rem;color:#7090b0;}
+.lw-quality{font-family:'Courier New',monospace;font-size:0.55rem;color:#1a2e48;letter-spacing:0.08em;margin-top:4px;}
+.lw-active-label{font-family:'Cinzel',serif;font-size:0.48rem;letter-spacing:0.2em;color:rgba(255,200,80,0.6);text-transform:uppercase;margin-top:6px;}
+
+/* ── SUN ARC ── */
+#sun-arc-wrap{margin-top:4px;}
+#sun-arc-canvas{width:100%;height:140px;display:block;}
+.arc-labels{display:flex;justify-content:space-between;font-family:'Courier New',monospace;font-size:0.58rem;color:#1a2e40;letter-spacing:0.08em;margin-top:4px;padding:0 4px;}
+
+/* ── CURRENT LIGHT ── */
+#current-light-card{border-left:3px solid rgba(255,160,40,0.3);}
+#current-light-label{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1.6rem;color:#c0a060;}
+#current-light-desc{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:0.92rem;color:#4a6080;line-height:1.7;margin-top:8px;}
+#current-light-score{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 14px;background:rgba(4,8,20,0.6);border:1px solid #0e1e30;border-radius:2px;}
+.score-label{font-family:'Cinzel',serif;font-size:0.52rem;letter-spacing:0.18em;color:#1a2e48;text-transform:uppercase;}
+.score-val{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1.1rem;color:#a08050;}
+
+/* ── TIPS ── */
+.tip-list{list-style:none;display:flex;flex-direction:column;gap:10px;}
+.tip-list li{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:0.92rem;color:#3a5070;line-height:1.6;padding-left:18px;position:relative;}
+.tip-list li::before{content:'·';position:absolute;left:0;color:#1a3050;}
+
+/* ── NEXT WINDOW ── */
+#next-window{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1rem;color:#5070a0;}
+#next-countdown{font-family:'Courier New',monospace;font-size:0.7rem;color:#1e3050;letter-spacing:0.12em;margin-top:6px;}
+
+/* ── INK DROPS (floating) ── */
+.ink-drop{position:fixed;border-radius:50% 50% 50% 50% / 40% 40% 60% 60%;background:rgba(20,40,120,0.18);pointer-events:none;z-index:1;animation:inkFloat linear infinite;}
+@keyframes inkFloat{0%{transform:translateY(0) scale(1) rotate(0deg);opacity:0;}10%{opacity:1;}90%{opacity:0.3;}100%{transform:translateY(-100vh) scale(0.4) rotate(360deg);opacity:0;}}
+
+/* ── FOOTER ── */
+footer{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;font-family:'Cinzel',serif;font-size:0.48rem;letter-spacing:0.2em;color:#0e1a2e;border-top:1px solid #080e1e;background:rgba(3,6,16,0.95);z-index:10;text-transform:uppercase;}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="lightning"></div>
+
+<div id="app">
+  <header>
+    <div class="brand">INKSPIRATIONS Studios</div>
+    <h1>Light Finder</h1>
+    <div class="tagline">find your golden hour · wherever you are</div>
+  </header>
+
+  <button id="locate-btn" onclick="findLight()">
+    <span class="dot"></span>
+    Detect My Location
+  </button>
+  <div id="status">waiting for your light…</div>
+
+  <!-- Results -->
+  <div id="result-panel">
+
+    <!-- Location -->
+    <div class="card">
+      <div class="card-label">Your Location</div>
+      <div id="location-name">—</div>
+      <div id="location-coords">—</div>
+    </div>
+
+    <!-- Sun Arc -->
+    <div class="card" id="sun-arc-wrap">
+      <div class="card-label">Sun Arc — Today</div>
+      <canvas id="sun-arc-canvas"></canvas>
+      <div class="arc-labels">
+        <span id="arc-sunrise">—</span>
+        <span>Noon</span>
+        <span id="arc-sunset">—</span>
+      </div>
+    </div>
+
+    <!-- Light Windows -->
+    <div class="card">
+      <div class="card-label">Best Light Windows</div>
+      <div class="light-grid" id="light-grid"></div>
+    </div>
+
+    <!-- Current Light Quality -->
+    <div class="card" id="current-light-card">
+      <div class="card-label">Right Now</div>
+      <div id="current-light-label">—</div>
+      <div id="current-light-desc">—</div>
+      <div id="current-light-score">
+        <span class="score-label">Light Score</span>
+        <span class="score-val" id="score-val">—</span>
+      </div>
+    </div>
+
+    <!-- Next Window -->
+    <div class="card">
+      <div class="card-label">Next Best Window</div>
+      <div id="next-window">—</div>
+      <div id="next-countdown">—</div>
+    </div>
+
+    <!-- Photographer Tips -->
+    <div class="card">
+      <div class="card-label">Photographer Notes</div>
+      <ul class="tip-list" id="tips-list"></ul>
+    </div>
+
+  </div>
+</div>
+
+<footer>INKSPIRATIONS STUDIOS · A little ink. A lot of soul. The color blue.</footer>
+
+<script>
+// ─────────────────────────────────────────
+// SUN MATH (no external API needed)
+// ─────────────────────────────────────────
+function toRad(d){return d*Math.PI/180;}
+function toDeg(r){return r*180/Math.PI;}
+
+function getSunTimes(lat,lng,date){
+  const D2R=Math.PI/180,R2D=180/Math.PI;
+  const dayOfYear=Math.floor((date-(new Date(date.getFullYear(),0,0)))/86400000);
+  const B=360/365*(dayOfYear-81)*D2R;
+  const eqTime=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
+  const decl=Math.asin(0.39795*Math.cos(0.98563*(dayOfYear-173)*D2R));
+  const HAngle=R2D*Math.acos((Math.cos(90.833*D2R))/(Math.cos(lat*D2R)*Math.cos(decl))-Math.tan(lat*D2R)*Math.tan(decl));
+  const tzOffset=date.getTimezoneOffset();
+  const solarNoon=720-4*lng-eqTime+tzOffset; // minutes from midnight
+  const rise=solarNoon-HAngle*4;
+  const set=solarNoon+HAngle*4;
+  return{
+    sunrise: rise,
+    sunset: set,
+    noon: solarNoon,
+    // Golden hours
+    morningGoldenStart: rise,
+    morningGoldenEnd: rise+60,
+    eveningGoldenStart: set-60,
+    eveningGoldenEnd: set,
+    // Blue hours
+    morningBlueStart: rise-30,
+    morningBlueEnd: rise,
+    eveningBlueStart: set,
+    eveningBlueEnd: set+30,
+    // Civil twilight
+    civilDawn: rise-30,
+    civilDusk: set+30
+  };
+}
+
+function minToTime(mins){
+  const h=Math.floor(((mins%1440)+1440)%1440/60);
+  const m=Math.floor(((mins%1440)+1440)%1440%60);
+  const ampm=h>=12?'PM':'AM';
+  const h12=h%12||12;
+  return`${h12}:${m.toString().padStart(2,'0')} ${ampm}`;
+}
+
+function getSunElevation(lat,lng,date,mins){
+  const D2R=Math.PI/180;
+  const dayOfYear=Math.floor((date-(new Date(date.getFullYear(),0,0)))/86400000);
+  const B=360/365*(dayOfYear-81)*D2R;
+  const eqTime=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
+  const decl=Math.asin(0.39795*Math.cos(0.98563*(dayOfYear-173)*D2R));
+  const tzOffset=date.getTimezoneOffset();
+  const solarTime=mins-tzOffset+eqTime+4*lng;
+  const hourAngle=(solarTime-720)/4*D2R;
+  const elevation=Math.asin(Math.sin(lat*D2R)*Math.sin(decl)+Math.cos(lat*D2R)*Math.cos(decl)*Math.cos(hourAngle));
+  return toDeg(elevation);
+}
+
+function getLightQuality(nowMins,times){
+  const{morningGoldenStart,morningGoldenEnd,eveningGoldenStart,eveningGoldenEnd,morningBlueStart,morningBlueEnd,eveningBlueStart,eveningBlueEnd,sunrise,sunset}=times;
+  if(nowMins>=morningBlueStart&&nowMins<morningBlueEnd) return{label:'Morning Blue Hour',desc:'The world holds its breath. Soft diffuse light with a cool blue cast — perfect for moody, cinematic, or ethereal shots. Shadows are gentle, contrast is low.',score:'9.5 / 10',color:'#6080d0',icon:'🌑'};
+  if(nowMins>=morningGoldenStart&&nowMins<morningGoldenEnd) return{label:'Morning Golden Hour',desc:'Warm amber light raking low across the earth. Long shadows, rich color, and a softness that makes everything glow. The most painterly light of the day.',score:'10 / 10',color:'#d0a040',icon:'🌅'};
+  if(nowMins>=eveningGoldenStart&&nowMins<eveningGoldenEnd) return{label:'Evening Golden Hour',desc:'Softer and warmer than morning — the world is bathed in amber. Dust in the air catches the light. Skin glows. Everything feels like a memory.',score:'10 / 10',color:'#d09030',icon:'🌄'};
+  if(nowMins>=eveningBlueStart&&nowMins<eveningBlueEnd) return{label:'Evening Blue Hour',desc:'The sky turns a deep cerulean after sunset. City lights begin to glow. A rare and cinematic window — rich blues balanced with warm artificial light.',score:'9.5 / 10',color:'#4060c0',icon:'🌆'};
+  if(nowMins>=sunrise&&nowMins<morningGoldenEnd+30) return{label:'Early Morning',desc:'Soft diffuse light, cool tones, low contrast. Great for landscapes, street scenes, and architecture.',score:'7.5 / 10',color:'#7090a0',icon:'🌤'};
+  if(nowMins>=eveningGoldenStart-60&&nowMins<eveningGoldenStart) return{label:'Pre-Golden Hour',desc:'Light is warming up and starting to angle. A good time to scout your position and prepare.',score:'6.5 / 10',color:'#907050',icon:'🌞'};
+  if(nowMins>sunset+30||nowMins<sunrise-30) return{label:'Night',desc:'The light is gone but the mood is everything. Long exposures, star trails, neon, and the city alive. A different kind of photography.',score:'5 / 10',color:'#2a3a60',icon:'🌙'};
+  return{label:'Midday',desc:'Harsh overhead light with deep shadows and blown highlights. Great for high-contrast black and white. Challenging for portraits and landscapes.',score:'4 / 10',color:'#4060a0',icon:'☀️'};
+}
+
+// ─────────────────────────────────────────
+// REVERSE GEOCODE
+// ─────────────────────────────────────────
+async function getCityName(lat,lng){
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+    const d=await r.json();
+    const city=d.address?.city||d.address?.town||d.address?.village||d.address?.county||'Unknown Location';
+    const state=d.address?.state||d.address?.country||'';
+    return`${city}${state?', '+state:''}`;
+  }catch{return'Your Location';}
+}
+
+// ─────────────────────────────────────────
+// MAIN FUNCTION
+// ─────────────────────────────────────────
+async function findLight(){
+  const btn=document.getElementById('locate-btn');
+  const status=document.getElementById('status');
+  btn.style.opacity='0.5';
+  btn.style.pointerEvents='none';
+  status.textContent='reading your coordinates…';
+
+  if(!navigator.geolocation){
+    status.textContent='Geolocation not available on this device.';
+    btn.style.opacity='1';btn.style.pointerEvents='all';
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const{latitude:lat,longitude:lng}=pos.coords;
+    status.textContent='calculating your light windows…';
+
+    const now=new Date();
+    const nowMins=now.getHours()*60+now.getMinutes();
+    const times=getSunTimes(lat,lng,now);
+
+    const cityName=await getCityName(lat,lng);
+    status.textContent='';
+
+    // Location
+    document.getElementById('location-name').textContent=cityName;
+    document.getElementById('location-coords').textContent=`${lat.toFixed(4)}° N  ${Math.abs(lng).toFixed(4)}° ${lng<0?'W':'E'}  ·  ${now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}`;
+
+    // Sun arc
+    drawSunArc(lat,lng,now,times,nowMins);
+    document.getElementById('arc-sunrise').textContent=minToTime(times.sunrise);
+    document.getElementById('arc-sunset').textContent=minToTime(times.sunset);
+
+    // Light windows
+    buildLightWindows(times,nowMins);
+
+    // Current quality
+    const q=getLightQuality(nowMins,times);
+    document.getElementById('current-light-label').textContent=q.icon+' '+q.label;
+    document.getElementById('current-light-label').style.color=q.color;
+    document.getElementById('current-light-desc').textContent=q.desc;
+    document.getElementById('score-val').textContent=q.score;
+
+    // Next window
+    buildNextWindow(nowMins,times);
+
+    // Tips
+    buildTips(q.label,lat);
+
+    document.getElementById('result-panel').classList.add('visible');
+    btn.textContent='↻ Refresh';
+    btn.style.opacity='1';btn.style.pointerEvents='all';
+    btn.onclick=findLight;
+
+    // Start countdown
+    startCountdown(nowMins,times);
+
+  },err=>{
+    status.textContent='Could not access location. Please allow location access and try again.';
+    btn.style.opacity='1';btn.style.pointerEvents='all';
+  });
+}
+
+// ─────────────────────────────────────────
+// SUN ARC CANVAS
+// ─────────────────────────────────────────
+function drawSunArc(lat,lng,date,times,nowMins){
+  const canvas=document.getElementById('sun-arc-canvas');
+  const rect=canvas.parentElement.getBoundingClientRect();
+  canvas.width=rect.width-56;
+  canvas.height=140;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+
+  // Background gradient
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'rgba(10,20,50,0.4)');
+  bg.addColorStop(1,'rgba(3,6,16,0.2)');
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,W,H);
+
+  // Horizon line
+  ctx.strokeStyle='rgba(30,60,100,0.4)';
+  ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,H-20);ctx.lineTo(W,H-20);ctx.stroke();
+
+  // Sun path arc
+  const arcGrad=ctx.createLinearGradient(0,0,W,0);
+  arcGrad.addColorStop(0,'rgba(60,100,200,0.2)');
+  arcGrad.addColorStop(0.25,'rgba(255,160,40,0.6)');
+  arcGrad.addColorStop(0.5,'rgba(255,220,80,0.8)');
+  arcGrad.addColorStop(0.75,'rgba(255,140,30,0.6)');
+  arcGrad.addColorStop(1,'rgba(60,80,180,0.2)');
+
+  ctx.beginPath();
+  ctx.strokeStyle=arcGrad;
+  ctx.lineWidth=2;
+  for(let x=0;x<=W;x++){
+    const mins=times.sunrise+(times.sunset-times.sunrise)*(x/W);
+    const elev=getSunElevation(lat,lng,date,mins);
+    const y=H-20-Math.max(0,elev)/90*(H-30);
+    if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // Golden hour zones (shaded)
+  function shadeMins(startM,endM,color){
+    const x1=W*(startM-times.sunrise)/(times.sunset-times.sunrise);
+    const x2=W*(endM-times.sunrise)/(times.sunset-times.sunrise);
+    ctx.fillStyle=color;
+    ctx.fillRect(Math.max(0,x1),0,Math.max(0,x2-x1),H-20);
+  }
+  shadeMins(times.morningBlueStart,times.morningBlueEnd,'rgba(60,80,200,0.08)');
+  shadeMins(times.morningGoldenStart,times.morningGoldenEnd,'rgba(255,160,40,0.08)');
+  shadeMins(times.eveningGoldenStart,times.eveningGoldenEnd,'rgba(255,140,30,0.08)');
+  shadeMins(times.eveningBlueStart,times.eveningBlueEnd,'rgba(40,60,180,0.08)');
+
+  // Current sun position
+  const nowX=W*(nowMins-times.sunrise)/(times.sunset-times.sunrise);
+  if(nowX>=0&&nowX<=W){
+    const nowElev=getSunElevation(lat,lng,date,nowMins);
+    const nowY=H-20-Math.max(0,nowElev)/90*(H-30);
+    // Glow
+    const grd=ctx.createRadialGradient(nowX,nowY,0,nowX,nowY,20);
+    grd.addColorStop(0,'rgba(255,220,80,0.6)');
+    grd.addColorStop(1,'rgba(255,220,80,0)');
+    ctx.fillStyle=grd;ctx.beginPath();ctx.arc(nowX,nowY,20,0,Math.PI*2);ctx.fill();
+    // Sun circle
+    ctx.fillStyle='rgba(255,220,100,0.9)';
+    ctx.beginPath();ctx.arc(nowX,nowY,6,0,Math.PI*2);ctx.fill();
+    // "Now" label
+    ctx.fillStyle='rgba(180,160,80,0.6)';
+    ctx.font='10px Courier New';
+    ctx.textAlign='center';
+    ctx.fillText('NOW',nowX,nowY-12);
+  }
+}
+
+// ─────────────────────────────────────────
+// LIGHT WINDOWS
+// ─────────────────────────────────────────
+function buildLightWindows(times,nowMins){
+  const grid=document.getElementById('light-grid');
+  const windows=[
+    {id:'morning-blue',icon:'🌑',name:'Morning Blue',start:times.morningBlueStart,end:times.morningBlueEnd,quality:'Cinematic · Cool'},
+    {id:'morning-golden',icon:'🌅',name:'Golden Hour',start:times.morningGoldenStart,end:times.morningGoldenEnd,quality:'Warm · Soft · Magic'},
+    {id:'evening-golden',icon:'🌄',name:'Golden Hour',start:times.eveningGoldenStart,end:times.eveningGoldenEnd,quality:'Amber · Rich · Deep'},
+    {id:'evening-blue',icon:'🌆',name:'Evening Blue',start:times.eveningBlueStart,end:times.eveningBlueEnd,quality:'City Glow · Moody'},
+  ];
+  grid.innerHTML='';
+  windows.forEach(w=>{
+    const isActive=nowMins>=w.start&&nowMins<=w.end;
+    const div=document.createElement('div');
+    div.className='light-window'+(isActive?' active':'');
+    div.innerHTML=`
+      <span class="lw-icon">${w.icon}</span>
+      <div class="lw-name">${w.name}</div>
+      <div class="lw-time">${minToTime(w.start)}</div>
+      <div class="lw-quality">${w.quality}</div>
+      ${isActive?'<div class="lw-active-label">● Active Now</div>':''}
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// ─────────────────────────────────────────
+// NEXT WINDOW
+// ─────────────────────────────────────────
+function buildNextWindow(nowMins,times){
+  const windows=[
+    {name:'Morning Blue Hour',start:times.morningBlueStart},
+    {name:'Morning Golden Hour',start:times.morningGoldenStart},
+    {name:'Evening Golden Hour',start:times.eveningGoldenStart},
+    {name:'Evening Blue Hour',start:times.eveningBlueStart},
+  ];
+  const future=windows.filter(w=>w.start>nowMins);
+  if(future.length===0){
+    document.getElementById('next-window').textContent='Morning Blue Hour — tomorrow';
+    document.getElementById('next-countdown').textContent='Next great light begins at dawn';
+    return;
+  }
+  const next=future[0];
+  document.getElementById('next-window').textContent=next.name+' at '+minToTime(next.start);
+  const diff=next.start-nowMins;
+  const h=Math.floor(diff/60),m=diff%60;
+  document.getElementById('next-countdown').textContent=`In ${h>0?h+'h ':''} ${m}min`;
+}
+
+let countdownTimer=null;
+function startCountdown(initialNowMins,times){
+  if(countdownTimer)clearInterval(countdownTimer);
+  countdownTimer=setInterval(()=>{
+    const n=new Date();
+    const nm=n.getHours()*60+n.getMinutes();
+    buildNextWindow(nm,times);
+  },60000);
+}
+
+// ─────────────────────────────────────────
+// TIPS
+// ─────────────────────────────────────────
+function buildTips(lightLabel,lat){
+  const isNorth=lat>0;
+  const generalTips=[
+    'Face east at sunrise, west at sunset for the warmest directional light.',
+    'Open shade gives soft, flattering light throughout the day.',
+    'A reflector or white foam board bounces fill light without adding color cast.',
+    'Shoot with the sun slightly behind and to the side for rim lighting.',
+    'Overcast days create a giant softbox — ideal for portraits with no shadows.',
+  ];
+  const goldenTips=[
+    'Position your subject with the sun behind them for a warm rim-light halo.',
+    'Expose for the sky — let your subject go slightly dark, then add fill.',
+    'Use lens flare intentionally — move slowly until you find the sweet spot.',
+    'Shoot fast — golden hour lasts under 60 minutes and the color changes every few seconds.',
+    'Wet surfaces double your golden light — pavement, puddles, reflective glass.',
+  ];
+  const blueTips=[
+    'Balance the blue hour sky with warm artificial light sources in frame.',
+    'Keep your ISO low and use a tripod — blue hour demands longer exposures.',
+    'City lights come alive in blue hour — look for window reflections and street glow.',
+    'The blue hour window is only 20-30 minutes — arrive early, shoot fast.',
+    'Underexpose slightly and pull shadows in post to preserve that deep cerulean.',
+  ];
+  const midTips=[
+    'Use a polarizing filter to cut glare and deepen blue skies.',
+    'Seek out shadow — open doorways, tree canopies, covered walkways.',
+    'High contrast midday light works well for black and white.',
+    'Silhouettes work beautifully against a bright midday sky.',
+    'Shoot downward — the ground, textures, and patterns read well in hard overhead light.',
+  ];
+
+  let pool=generalTips;
+  if(lightLabel.includes('Golden'))pool=goldenTips;
+  else if(lightLabel.includes('Blue Hour'))pool=blueTips;
+  else if(lightLabel.includes('Midday'))pool=midTips;
+
+  const list=document.getElementById('tips-list');
+  list.innerHTML='';
+  pool.slice(0,4).forEach(t=>{
+    const li=document.createElement('li');
+    li.textContent=t;
+    list.appendChild(li);
+  });
+}
+
+// ─────────────────────────────────────────
+// BACKGROUND: INK BLOBS + RAIN
+// ─────────────────────────────────────────
+(function initBackground(){
+  const canvas=document.getElementById('bg-canvas');
+  const ctx=canvas.getContext('2d');
+  let W,H,drops=[],blobs=[];
+
+  function resize(){
+    W=canvas.width=window.innerWidth;
+    H=canvas.height=window.innerHeight;
+    makeDrops();
+    makeBlobs();
+  }
+
+  function makeDrops(){
+    drops=[];
+    const n=Math.floor(W/5);
+    for(let i=0;i<n;i++){
+      drops.push({x:Math.random()*W,y:Math.random()*H,len:8+Math.random()*14,speed:5+Math.random()*9,op:0.05+Math.random()*0.2});
+    }
+  }
+
+  function makeBlobs(){
+    blobs=[];
+    for(let i=0;i<12;i++){
+      blobs.push({
+        x:Math.random()*W,y:Math.random()*H,
+        r:40+Math.random()*80,
+        vx:(Math.random()-0.5)*0.3,
+        vy:(Math.random()-0.5)*0.2,
+        op:0.015+Math.random()*0.04,
+        phase:Math.random()*Math.PI*2,
+      });
+    }
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // Rain
+    ctx.lineWidth=0.6;
+    drops.forEach(d=>{
+      ctx.globalAlpha=d.op;
+      ctx.strokeStyle='rgba(140,180,255,1)';
+      ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-1,d.y+d.len);ctx.stroke();
+      d.y+=d.speed;
+      if(d.y>H+20){d.y=-20;d.x=Math.random()*W;}
+    });
+
+    // Ink blobs
+    blobs.forEach(b=>{
+      b.phase+=0.008;
+      const r=b.r*(0.9+0.1*Math.sin(b.phase));
+      const grd=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,r);
+      grd.addColorStop(0,`rgba(20,50,180,${b.op*1.5})`);
+      grd.addColorStop(0.5,`rgba(10,30,120,${b.op})`);
+      grd.addColorStop(1,'rgba(10,30,120,0)');
+      ctx.globalAlpha=1;
+      ctx.fillStyle=grd;
+      ctx.beginPath();ctx.arc(b.x,b.y,r,0,Math.PI*2);ctx.fill();
+      b.x+=b.vx;b.y+=b.vy;
+      if(b.x<-r)b.x=W+r;if(b.x>W+r)b.x=-r;
+      if(b.y<-r)b.y=H+r;if(b.y>H+r)b.y=-r;
+    });
+
+    ctx.globalAlpha=1;
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  window.addEventListener('resize',resize);
+  draw();
+})();
+
+// ─────────────────────────────────────────
+// FLOATING INK DROPS (DOM)
+// ─────────────────────────────────────────
+(function floatingInk(){
+  function spawnDrop(){
+    const d=document.createElement('div');
+    d.className='ink-drop';
+    const size=8+Math.random()*24;
+    const dur=12+Math.random()*20;
+    const delay=Math.random()*8;
+    d.style.cssText=`width:${size}px;height:${size*1.4}px;left:${Math.random()*100}vw;bottom:-${size*2}px;animation-duration:${dur}s;animation-delay:${delay}s;opacity:0;`;
+    document.body.appendChild(d);
+    setTimeout(()=>d.remove(),(dur+delay+2)*1000);
+  }
+  for(let i=0;i<8;i++)spawnDrop();
+  setInterval(spawnDrop,2500);
+})();
+
+// ─────────────────────────────────────────
+// LIGHTNING
+// ─────────────────────────────────────────
+(function initLightning(){
+  function flash(){
+    const el=document.getElementById('lightning');
+    el.style.opacity='0.12';
+    setTimeout(()=>{el.style.opacity='0';
+      setTimeout(()=>{el.style.opacity='0.08';
+        setTimeout(()=>{el.style.opacity='0';},60);
+      },100);
+    },60);
+    setTimeout(flash,15000+Math.random()*25000);
+  }
+  setTimeout(flash,8000+Math.random()*10000);
+})();
+</script>
+</body>
+</html>
